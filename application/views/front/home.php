@@ -50,11 +50,11 @@ $this->load->view("front/includes/lifestyle_hero", array(
             <h2 class="dx-made-head">Made for different needs.<br><strong>Dexte has all solutions.</strong></h2>
             <div class="dx-made-row">
               <?php foreach ($dx_made as $dx_m) { ?>
-              <a class="dx-made-item" href="<?php echo base_url($dx_m->button_link ? $dx_m->button_link : 'shop'); ?>">
+              <a class="dx-made-item" href="<?php echo html_escape($this->category_model->storefront_url($dx_m->button_link)); ?>">
                 <span class="dx-made-img" style="background-image:url('<?php echo $this->category_model->content_image('slider', $dx_m->image); ?>')" role="img" aria-label="<?php echo html_escape($dx_m->title); ?>"></span>
-                <span class="dx-made-label"><?php echo $dx_m->title; ?></span>
+                <span class="dx-made-label"><?php echo html_escape($dx_m->title); ?></span>
                 <?php if ($dx_m->description) { ?>
-                <span class="dx-made-sub"><?php echo $dx_m->description; ?></span>
+                <span class="dx-made-sub"><?php echo html_escape($dx_m->description); ?></span>
                 <?php } ?>
               </a>
               <?php } ?>
@@ -112,7 +112,7 @@ if (isset($dx_pick[3]))    { $dx_tiles[] = array('kind' => 'cat',    'row' => $d
 
                 <?php if ($dx_t['kind'] === 'banner') { ?>
                 <a class="dx-bento-card dx-bento-banner"
-                   href="<?php echo html_escape(base_url($dx_r->button_link ? $dx_r->button_link : "shop")); ?>">
+                   href="<?php echo html_escape($this->category_model->storefront_url($dx_r->button_link)); ?>">
                   <span class="dx-bento-banner-img"
                         style="background-image:url('<?php echo $this->category_model->content_image('slider', $dx_r->image); ?>')"></span>
                   <?php if (!empty($dx_r->title)) { ?>

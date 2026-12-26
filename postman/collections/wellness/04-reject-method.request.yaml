@@ -1,0 +1,13 @@
+$kind: http-request
+name: Reject unsupported methods
+order: 4000
+method: PUT
+url: '{{base_url}}/wellness'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('PUT is not accepted', function () {
+        pm.response.to.have.status(405);
+        pm.expect(pm.response.headers.get('Allow')).to.equal('GET, POST');
+      });

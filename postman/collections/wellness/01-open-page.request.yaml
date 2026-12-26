@@ -1,0 +1,25 @@
+$kind: http-request
+name: Open the Wellness landing page
+order: 1000
+method: GET
+url: '{{base_url}}/wellness'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Page responds with HTML', function () {
+        pm.response.to.have.status(200);
+        pm.expect(pm.response.headers.get('Content-Type')).to.include('text/html');
+      });
+      const body = pm.response.text();
+      const token = body.match(/name="wellness_token" value="([a-f0-9]{64})"/);
+      pm.test('Page supplies session form token and both CTAs', function () {
+        pm.expect(token).not.to.equal(null);
+        pm.expect(body).to.include('Watch My Videos');
+        pm.expect(body).to.include('Book Your Session');
+      });
+      if (token) { pm.collectionVariables.set('wellness_token', token[1]); }
+      pm.test('Campaign uses the supplied pixel', function () {
+        pm.expect(body).to.include('1248900762855451');
+        pm.expect(body).not.to.include('787775496297748');
+      });

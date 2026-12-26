@@ -25,6 +25,18 @@ class Category_model extends CI_Model
 		}
 		return base_url('uploads/' . $folder . '/' . $filename);
 	}
+
+	public function storefront_url($link)
+	{
+		$link = is_string($link) ? trim($link) : '';
+		if ($link === '') { return base_url('shop'); }
+		if (preg_match('~^https?://~i', $link) && filter_var($link, FILTER_VALIDATE_URL)) { return $link; }
+		if (preg_match('~^[a-z][a-z0-9+.-]*:|^//~i', $link)) { return base_url('shop'); }
+		$path = ltrim($link, '/');
+		// Slider links historically stored bare slugs while the menu used .html.
+		// Use the same public collection route and retain optional filters/anchors.
+		return base_url(preg_replace('~^(bamboo|seamless|cotton|combo|teen|sports)/?(?=[?#]|$)~', '$1.html', $path));
+	}
 	/*start forum category model*/
 	public function get_category_by_urlslug($key)
 	{

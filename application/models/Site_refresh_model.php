@@ -23,6 +23,10 @@ class Site_refresh_model extends CI_Model
             '20261106_cotton_absorbency_v1' => '20261106_cotton_absorbency.sql',
             '20261106_sports_sheet_pair_v1' => '20261106_sports_sheet_pair.sql',
             '20261106_sports_period_shorts_second_v1' => '20261106_sports_period_shorts_second.sql',
+            '20261226_cotton_links_v1' => '20261226_cotton_links.sql',
+            '20261226_supplied_photos_v1' => '20261226_supplied_photos.sql',
+            '20261226_teen_confirmation_v1' => '20261226_teen_confirmation.sql',
+            '20261226_teen_colours_v1' => '20261226_teen_colours.sql',
         );
         foreach ($migrations as $key => $filename) {
             // A successor must never record success after its predecessor failed.
@@ -116,6 +120,23 @@ class Site_refresh_model extends CI_Model
         // Check target existence, not affected_rows(): an already-correct value
         // legitimately changes zero rows. Missing targets must roll back/retry.
         $checks = array(
+            '20261226_teen_colours_v1' => array(
+                array("SELECT COUNT(*) AS total FROM tbl_categories WHERE url_slug = 'teen' AND status = '1'", 1),
+                array("SELECT COUNT(*) AS total FROM tbl_products WHERE id IN (30,31,35,36,37,38,39) AND delete_flag = '0'", 7),
+                array("SELECT COUNT(*) AS total FROM tbl_product_images WHERE (product_id = 30 AND image IN ('1792566790_30_2.jpg','1792566790_30_1.jpg','1792566790_30_3.jpg','dx-sheet-cotton-black-logo-v1.jpg','dx-sheet-cotton-black-angle-v1.jpg','dx-sheet-cotton-black-side-v1.jpg')) OR (product_id = 36 AND image IN ('1792566790_36_1.jpg','1792566790_36_2.jpg','1792566790_36_3.jpg','1792566790_36_4.jpg','1792566790_36_5.jpg','dx-sheet-cotton-maroon-standing-v1.jpg')) OR (product_id = 37 AND image IN ('1792566790_37_1.jpg','1792566790_37_2.jpg','1792566790_37_3.jpg','1792566790_37_4.jpg','dx-wa-20261226-cotton-wine-back.jpg','dx-wa-20261226-cotton-wine-portrait.jpg','dx-wa-20261226-cotton-wine-side.jpg')) OR (product_id = 31 AND image IN ('1792566790_31_1.jpg','1792566790_31_2.jpg','1792566790_31_3.jpg','1792566790_31_4.jpg','dx-wa-20261226-cotton-grey-back.jpg','dx-sheet-cotton-grey-cutout-v1.png','dx-wa-20261226-cotton-grey-rear-angle.jpg'))", 26),
+            ),
+            '20261226_teen_confirmation_v1' => array(
+                array("SELECT COUNT(*) AS total FROM tbl_products p JOIN tbl_categories c ON c.id = p.cat_id WHERE p.id = 35 AND c.url_slug = 'teen' AND p.status = '1' AND p.delete_flag = '0'", 1),
+                array("SELECT COUNT(*) AS total FROM tbl_products p JOIN tbl_categories c ON c.id = p.cat_id WHERE p.id = 39 AND c.url_slug = 'bamboo' AND p.status = '1' AND p.delete_flag = '0'", 1),
+            ),
+            '20261226_supplied_photos_v1' => array(
+                array("SELECT COUNT(*) AS total FROM tbl_products WHERE id IN (31,35,37,38,39) AND delete_flag = '0'", 5),
+                array("SELECT COUNT(*) AS total FROM tbl_product_images WHERE (product_id = 31 AND image IN ('dx-sheet-cotton-grey-back-v1.jpg','dx-wa-20261226-cotton-grey-back.jpg')) OR (product_id = 37 AND image IN ('dx-sheet-cotton-wine-back-v1.jpg','dx-wa-20261226-cotton-wine-back.jpg'))", 2),
+            ),
+            '20261226_cotton_links_v1' => array(
+                array("SELECT COUNT(*) AS total FROM tbl_products WHERE id IN (30,31,32,35,36,37,38,39,40) AND delete_flag = '0'", 9),
+                array("SELECT COUNT(DISTINCT url_slug) AS total FROM tbl_categories WHERE url_slug IN ('bamboo','cotton','seamless','teen','sports') AND status = '1'", 5),
+            ),
             '20261028_collections_contact_v1' => array(
                 array("SELECT COUNT(*) AS total FROM tbl_setting WHERE id = 1", 1),
                 array("SELECT COUNT(DISTINCT url_slug) AS total FROM tbl_categories WHERE url_slug IN ('bamboo','cotton','combo','teen')", 4),
@@ -192,6 +213,25 @@ class Site_refresh_model extends CI_Model
 
     private function check_result($key)
     {
+        if ($key === '20261226_teen_colours_v1') {
+            $this->require_count("SELECT COUNT(*) AS total FROM tbl_products p JOIN tbl_categories c ON c.id = p.cat_id WHERE c.url_slug = 'teen' AND p.product_code = 'dexte-teen-colours-20261226' AND p.delete_flag = '0' AND p.price = 550.00 AND p.qty = 100", 7, $key);
+            $this->require_count("SELECT COUNT(*) AS total FROM tbl_products p JOIN tbl_categories c ON c.id = p.cat_id WHERE c.url_slug = 'teen' AND p.product_code = 'dexte-teen-colours-20261226' AND p.url_slug <> 'teen-period-panty-navy-blue' AND p.status = '1' AND p.delete_flag = '0'", 6, $key);
+            $this->require_count("SELECT COUNT(*) AS total FROM tbl_product_variation v JOIN tbl_products p ON p.id = v.product_id WHERE p.product_code = 'dexte-teen-colours-20261226' AND UPPER(v.size) IN ('XS','S','M','L','XL') AND v.qty = 20 AND v.price IS NULL", 35, $key);
+            $this->require_count("SELECT COUNT(*) AS total FROM tbl_product_images i JOIN tbl_products p ON p.id = i.product_id WHERE p.product_code = 'dexte-teen-colours-20261226' AND i.image LIKE 'dx-teen-%'", 26, $key);
+            $this->require_count("SELECT COUNT(*) AS total FROM tbl_products p WHERE p.url_slug = 'teen-period-panty-navy-blue' AND p.status = '1' AND NOT EXISTS (SELECT 1 FROM tbl_product_images i WHERE i.product_id = p.id)", 0, $key);
+            $this->require_count("SELECT COUNT(*) AS total FROM tbl_products p JOIN tbl_categories c ON c.id = p.cat_id WHERE c.url_slug = 'bamboo' AND p.status = '1' AND p.delete_flag = '0'", 1, $key);
+        }
+        if ($key === '20261226_teen_confirmation_v1') {
+            $this->require_count("SELECT COUNT(*) AS total FROM tbl_products WHERE id = 35 AND price = 550.00 AND special_price = 0.00 AND discount = 0 AND qty = 100", 1, $key);
+            $this->require_count("SELECT COUNT(*) AS total FROM tbl_product_variation WHERE product_id = 35 AND UPPER(size) IN ('XS','S','M','L','XL') AND qty = 20 AND price IS NULL", 5, $key);
+            $this->require_count("SELECT COUNT(*) AS total FROM tbl_products p JOIN tbl_categories c ON c.id = p.cat_id WHERE c.url_slug = 'bamboo' AND p.status = '1' AND p.delete_flag = '0'", 1, $key);
+        }
+        if ($key === '20261226_supplied_photos_v1') {
+            $this->require_count("SELECT COUNT(*) AS total FROM tbl_product_images WHERE product_id IN (31,35,37,38,39) AND image LIKE 'dx-wa-20261226-%'", 16, $key);
+        }
+        if ($key === '20261226_cotton_links_v1') {
+            $this->require_count("SELECT COUNT(*) AS total FROM tbl_products WHERE id IN (30,31,32,35,36,37,38,39,40) AND status = '1' AND delete_flag = '0' AND absorbency_rate <> 4", 0, $key);
+        }
         if ($key === '20261028_collections_contact_v1') {
             $this->require_count("SELECT COUNT(*) AS total FROM tbl_categories WHERE url_slug = 'seamless'", 1, $key);
         }

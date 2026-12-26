@@ -1,0 +1,23 @@
+$kind: http-request
+name: Reject empty required fields with a valid session token
+order: 2000
+method: POST
+url: '{{base_url}}/wellness'
+settings:
+  followRedirects: false
+body:
+  type: urlencoded
+  content:
+    - key: wellness_token
+      value: '{{wellness_token}}'
+    - key: website
+      value: ''
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Invalid enquiry stays on the form with validation errors', function () {
+        pm.response.to.have.status(422);
+        pm.expect(pm.response.text()).to.include('Please enter your name.');
+        pm.expect(pm.response.text()).not.to.include('Your enquiry is saved.');
+      });

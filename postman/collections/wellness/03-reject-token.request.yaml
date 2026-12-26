@@ -1,0 +1,23 @@
+$kind: http-request
+name: Reject an invalid form token
+order: 3000
+method: POST
+url: '{{base_url}}/wellness'
+settings:
+  followRedirects: false
+body:
+  type: urlencoded
+  content:
+    - key: wellness_token
+      value: 'invalid-test-token'
+    - key: website
+      value: ''
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Bad token is rejected before saving', function () {
+        pm.response.to.have.status(422);
+        pm.expect(pm.response.text()).to.include('This form expired or was already sent.');
+        pm.expect(pm.response.text()).not.to.include('Your enquiry is saved.');
+      });
