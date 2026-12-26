@@ -6,6 +6,8 @@ class Category_model extends CI_Model
 	{
 		parent::__construct();
 		$this->load->model('site_refresh_model');
+		// Catalogue updates roll back on failure. Keep serving the prior data,
+		// including admin and payment callbacks; the admin header shows a warning.
 		$this->site_refresh_model->initialize();
 	}
 

@@ -3,8 +3,41 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 
 class Site_refresh_model extends CI_Model
 {
+    private $update_warning = NULL;
+
     // One-time content migration. Subsequent CMS edits are never overwritten.
     public function initialize()
+    {
+        $this->update_warning = NULL;
+        $debug = $this->db->db_debug;
+        $this->db->db_debug = FALSE;
+        try {
+            return $this->apply_updates();
+        } catch (Throwable $error) {
+            $this->record_failure('catalogue_update', $error->getMessage());
+            return FALSE;
+        } finally {
+            $this->db->db_debug = $debug;
+        }
+    }
+
+    public function get_update_warning()
+    {
+        return $this->update_warning;
+    }
+
+    private function record_failure($key, $detail)
+    {
+        $this->update_warning = array('migration' => $key, 'time' => date('Y-m-d H:i:s'));
+        $message = 'DEXTE catalogue update failed [' . $key . ']: ' . str_replace(array("\r", "\n"), ' ', $detail);
+        log_message('error', $message);
+        // config.log_threshold is 0 on this installation. Always record these
+        // failures in PHP/Apache's server error log as well (docker logs).
+        // Detailed errors never enter customer pages or payment responses.
+        @error_log($message);
+    }
+
+    private function apply_updates()
     {
         $migrations = array(
             '20261028_collections_contact_v1' => '20261028_collections_contact.sql',
@@ -23,16 +56,81 @@ class Site_refresh_model extends CI_Model
             '20261106_cotton_absorbency_v1' => '20261106_cotton_absorbency.sql',
             '20261106_sports_sheet_pair_v1' => '20261106_sports_sheet_pair.sql',
             '20261106_sports_period_shorts_second_v1' => '20261106_sports_period_shorts_second.sql',
+        );
+        foreach ($migrations as $key => $filename) {
+            if (!$this->apply($key, $filename)) { return FALSE; }
+        }
+        // These changes depend on one another. Commit their pending SQL and
+        // markers together so Cream cannot disappear if the Teen step fails.
+        return $this->apply_catalogue_batch(array(
             '20261226_cotton_links_v1' => '20261226_cotton_links.sql',
             '20261226_supplied_photos_v1' => '20261226_supplied_photos.sql',
             '20261226_teen_confirmation_v1' => '20261226_teen_confirmation.sql',
             '20261226_teen_colours_v1' => '20261226_teen_colours.sql',
-        );
+            '20261226_review_corrections_v1' => '20261226_review_corrections.sql',
+        ));
+    }
+
+    private function apply_catalogue_batch($migrations)
+    {
+        $this->update_warning = NULL;
+        $table = 'tbl_site_refresh_migrations';
+        $pending = array();
         foreach ($migrations as $key => $filename) {
-            // A successor must never record success after its predecessor failed.
-            if (!$this->apply($key, $filename)) { return FALSE; }
+            if (!$this->db->table_exists($table) || !$this->db->where('migration', $key)->count_all_results($table)) {
+                $pending[$key] = $filename;
+            }
         }
-        return TRUE;
+        if (!$pending) { return TRUE; }
+        $current_key = key($pending);
+        $lock = 'dx_site_refresh_' . sha1($this->db->database);
+        $query = $this->db->query('SELECT GET_LOCK(?, 10) AS acquired', array($lock));
+        $result = $query ? $query->row() : NULL;
+        if (!$result || (int) $result->acquired !== 1) {
+            $this->record_failure($current_key, 'Could not acquire the catalogue update lock.');
+            return FALSE;
+        }
+        $debug = $this->db->db_debug;
+        $this->db->db_debug = FALSE;
+        try {
+            if (!$this->db->query('CREATE TABLE IF NOT EXISTS ' . $table . ' (migration VARCHAR(100) PRIMARY KEY, applied_at DATETIME NOT NULL) ENGINE=InnoDB') || !$this->db->trans_begin()) {
+                throw new RuntimeException('Cannot begin catalogue update.');
+            }
+            foreach ($pending as $key => $filename) {
+                $current_key = $key;
+                // Recheck after acquiring the lock; another request may have finished.
+                if (!$this->db->where('migration', $key)->count_all_results($table)) {
+                    $this->run_content_sql($key, $filename);
+                }
+            }
+            if (!$this->db->trans_status() || !$this->db->trans_commit()) {
+                throw new RuntimeException('Cannot commit catalogue update.');
+            }
+            return TRUE;
+        } catch (Throwable $error) {
+            $this->db->trans_rollback();
+            $this->record_failure($current_key, $error->getMessage());
+            return FALSE;
+        } finally {
+            $this->db->db_debug = $debug;
+            $this->db->query('SELECT RELEASE_LOCK(?)', array($lock));
+        }
+    }
+
+    private function run_content_sql($key, $filename)
+    {
+        $sql = @file_get_contents(__DIR__ . '/sql/' . $filename);
+        if ($sql === FALSE) { throw new RuntimeException('Missing site content migration.'); }
+        $this->check_targets($key);
+        foreach (preg_split('/;\s*(?:\r?\n|$)/', trim($sql)) as $statement) {
+            if (trim($statement) !== '' && !$this->db->query($statement)) {
+                throw new RuntimeException('Site content migration failed: ' . $key);
+            }
+        }
+        $this->check_result($key);
+        if (!$this->db->insert('tbl_site_refresh_migrations', array('migration' => $key, 'applied_at' => date('Y-m-d H:i:s'))) || !$this->db->trans_status()) {
+            throw new RuntimeException('Cannot record site content migration: ' . $key);
+        }
     }
 
     private function apply($key, $filename)
@@ -44,8 +142,12 @@ class Site_refresh_model extends CI_Model
             $done[$key] = TRUE; return TRUE;
         }
         $lock = 'dx_site_refresh_' . sha1($this->db->database);
-        $result = $this->db->query('SELECT GET_LOCK(?, 10) AS acquired', array($lock))->row();
-        if (!$result || (int) $result->acquired !== 1) { return FALSE; }
+        $query = $this->db->query('SELECT GET_LOCK(?, 10) AS acquired', array($lock));
+        $result = $query ? $query->row() : NULL;
+        if (!$result || (int) $result->acquired !== 1) {
+            $this->record_failure($key, 'Could not acquire the catalogue update lock.');
+            return FALSE;
+        }
         $debug = $this->db->db_debug;
         $this->db->db_debug = FALSE;
         try {
@@ -76,7 +178,7 @@ class Site_refresh_model extends CI_Model
                     throw new RuntimeException('Cannot add secondary contact email.');
                 }
             }
-            $sql = file_get_contents(__DIR__ . '/sql/' . $filename);
+            $sql = @file_get_contents(__DIR__ . '/sql/' . $filename);
             if ($sql === FALSE) { throw new RuntimeException('Missing site content migration.'); }
             if (!$this->db->trans_begin()) {
                 throw new RuntimeException('Cannot begin site content migration.');
@@ -96,9 +198,9 @@ class Site_refresh_model extends CI_Model
             }
             $done[$key] = TRUE;
             return TRUE;
-        } catch (Exception $error) {
+        } catch (Throwable $error) {
             $this->db->trans_rollback();
-            log_message('error', $error->getMessage());
+            $this->record_failure($key, $error->getMessage());
             return FALSE;
         } finally {
             $this->db->db_debug = $debug;
@@ -111,7 +213,8 @@ class Site_refresh_model extends CI_Model
         $query = $this->db->query($sql);
         $row = $query ? $query->row() : NULL;
         if (!$row || (int) $row->total !== $expected) {
-            throw new RuntimeException('Site content migration target check failed: ' . $key);
+            throw new RuntimeException('Site content migration target check failed: ' . $key
+                . '; expected ' . $expected . ', matched ' . ($row ? (int) $row->total : 'query failed'));
         }
     }
 
@@ -120,14 +223,18 @@ class Site_refresh_model extends CI_Model
         // Check target existence, not affected_rows(): an already-correct value
         // legitimately changes zero rows. Missing targets must roll back/retry.
         $checks = array(
+            '20261226_review_corrections_v1' => array(
+                array("SELECT COUNT(*) AS total FROM tbl_products WHERE id IN (6,7,28,31,37)", 5),
+                array("SELECT COUNT(DISTINCT url_slug) AS total FROM tbl_products WHERE url_slug IN ('teen-period-panty-grey','teen-period-panty-wine') AND delete_flag = '0'", 2),
+            ),
             '20261226_teen_colours_v1' => array(
                 array("SELECT COUNT(*) AS total FROM tbl_categories WHERE url_slug = 'teen' AND status = '1'", 1),
                 array("SELECT COUNT(*) AS total FROM tbl_products WHERE id IN (30,31,35,36,37,38,39) AND delete_flag = '0'", 7),
-                array("SELECT COUNT(*) AS total FROM tbl_product_images WHERE (product_id = 30 AND image IN ('1792566790_30_2.jpg','1792566790_30_1.jpg','1792566790_30_3.jpg','dx-sheet-cotton-black-logo-v1.jpg','dx-sheet-cotton-black-angle-v1.jpg','dx-sheet-cotton-black-side-v1.jpg')) OR (product_id = 36 AND image IN ('1792566790_36_1.jpg','1792566790_36_2.jpg','1792566790_36_3.jpg','1792566790_36_4.jpg','1792566790_36_5.jpg','dx-sheet-cotton-maroon-standing-v1.jpg')) OR (product_id = 37 AND image IN ('1792566790_37_1.jpg','1792566790_37_2.jpg','1792566790_37_3.jpg','1792566790_37_4.jpg','dx-wa-20261226-cotton-wine-back.jpg','dx-wa-20261226-cotton-wine-portrait.jpg','dx-wa-20261226-cotton-wine-side.jpg')) OR (product_id = 31 AND image IN ('1792566790_31_1.jpg','1792566790_31_2.jpg','1792566790_31_3.jpg','1792566790_31_4.jpg','dx-wa-20261226-cotton-grey-back.jpg','dx-sheet-cotton-grey-cutout-v1.png','dx-wa-20261226-cotton-grey-rear-angle.jpg'))", 26),
+                array("SELECT COUNT(DISTINCT product_id) AS total FROM tbl_product_images WHERE (product_id = 30 AND image IN ('1792566790_30_2.jpg','1792566790_30_1.jpg','1792566790_30_3.jpg','dx-sheet-cotton-black-logo-v1.jpg','dx-sheet-cotton-black-angle-v1.jpg','dx-sheet-cotton-black-side-v1.jpg')) OR (product_id = 36 AND image IN ('1792566790_36_1.jpg','1792566790_36_2.jpg','1792566790_36_3.jpg','1792566790_36_4.jpg','1792566790_36_5.jpg','dx-sheet-cotton-maroon-standing-v1.jpg')) OR (product_id = 37 AND image IN ('1792566790_37_1.jpg','1792566790_37_2.jpg','1792566790_37_3.jpg','1792566790_37_4.jpg','dx-wa-20261226-cotton-wine-back.jpg','dx-wa-20261226-cotton-wine-portrait.jpg','dx-wa-20261226-cotton-wine-side.jpg')) OR (product_id = 31 AND image IN ('1792566790_31_1.jpg','1792566790_31_2.jpg','1792566790_31_3.jpg','1792566790_31_4.jpg','dx-wa-20261226-cotton-grey-back.jpg','dx-sheet-cotton-grey-cutout-v1.png','dx-wa-20261226-cotton-grey-rear-angle.jpg'))", 4),
             ),
             '20261226_teen_confirmation_v1' => array(
-                array("SELECT COUNT(*) AS total FROM tbl_products p JOIN tbl_categories c ON c.id = p.cat_id WHERE p.id = 35 AND c.url_slug = 'teen' AND p.status = '1' AND p.delete_flag = '0'", 1),
-                array("SELECT COUNT(*) AS total FROM tbl_products p JOIN tbl_categories c ON c.id = p.cat_id WHERE p.id = 39 AND c.url_slug = 'bamboo' AND p.status = '1' AND p.delete_flag = '0'", 1),
+                array("SELECT COUNT(*) AS total FROM tbl_products p JOIN tbl_categories c ON c.id = p.cat_id WHERE p.id = 35 AND c.url_slug = 'teen' AND p.delete_flag = '0'", 1),
+                array("SELECT COUNT(*) AS total FROM tbl_products p JOIN tbl_categories c ON c.id = p.cat_id WHERE p.id = 39 AND c.url_slug = 'bamboo' AND p.delete_flag = '0'", 1),
             ),
             '20261226_supplied_photos_v1' => array(
                 array("SELECT COUNT(*) AS total FROM tbl_products WHERE id IN (31,35,37,38,39) AND delete_flag = '0'", 5),
@@ -213,18 +320,24 @@ class Site_refresh_model extends CI_Model
 
     private function check_result($key)
     {
+        if ($key === '20261226_review_corrections_v1') {
+            $this->require_count("SELECT COUNT(*) AS total FROM tbl_product_images WHERE (product_id = 37 AND image = 'dx-wa-20261226-cotton-wine-portrait.jpg') OR (image = 'dx-teen-wine-dx-wa-20261226-cotton-wine-portrait.jpg' AND product_id IN (SELECT id FROM tbl_products WHERE url_slug = 'teen-period-panty-wine'))", 0, $key);
+            $this->require_count("SELECT COUNT(*) AS total FROM tbl_product_images WHERE ((product_id = 31 AND image = 'dx-wa-20261226-cotton-grey-rear-angle.jpg') OR (image = 'dx-teen-grey-dx-wa-20261226-cotton-grey-rear-angle.jpg' AND product_id IN (SELECT id FROM tbl_products WHERE url_slug = 'teen-period-panty-grey'))) AND img_tag LIKE '%rear%'", 0, $key);
+            $this->require_count("SELECT COUNT(*) AS total FROM tbl_products WHERE id = 28 AND status = '0' AND is_featured = 'no'", 1, $key);
+            $this->require_count("SELECT COUNT(*) AS total FROM tbl_products WHERE url_slug = 'teen-period-panty-navy-blue' AND product_code = 'dexte-teen-colours-20261226' AND (status <> '0' OR delete_flag <> '1')", 0, $key);
+        }
         if ($key === '20261226_teen_colours_v1') {
             $this->require_count("SELECT COUNT(*) AS total FROM tbl_products p JOIN tbl_categories c ON c.id = p.cat_id WHERE c.url_slug = 'teen' AND p.product_code = 'dexte-teen-colours-20261226' AND p.delete_flag = '0' AND p.price = 550.00 AND p.qty = 100", 7, $key);
-            $this->require_count("SELECT COUNT(*) AS total FROM tbl_products p JOIN tbl_categories c ON c.id = p.cat_id WHERE c.url_slug = 'teen' AND p.product_code = 'dexte-teen-colours-20261226' AND p.url_slug <> 'teen-period-panty-navy-blue' AND p.status = '1' AND p.delete_flag = '0'", 6, $key);
+            $this->require_count("SELECT COUNT(*) AS total FROM tbl_products p JOIN tbl_categories c ON c.id = p.cat_id WHERE c.url_slug = 'teen' AND p.product_code = 'dexte-teen-colours-20261226' AND p.url_slug NOT IN ('teen-period-panty-navy-blue','teen-period-panty-red') AND p.status = '1' AND p.delete_flag = '0'", 5, $key);
             $this->require_count("SELECT COUNT(*) AS total FROM tbl_product_variation v JOIN tbl_products p ON p.id = v.product_id WHERE p.product_code = 'dexte-teen-colours-20261226' AND UPPER(v.size) IN ('XS','S','M','L','XL') AND v.qty = 20 AND v.price IS NULL", 35, $key);
-            $this->require_count("SELECT COUNT(*) AS total FROM tbl_product_images i JOIN tbl_products p ON p.id = i.product_id WHERE p.product_code = 'dexte-teen-colours-20261226' AND i.image LIKE 'dx-teen-%'", 26, $key);
+            $this->require_count("SELECT COUNT(DISTINCT p.id) AS total FROM tbl_product_images i JOIN tbl_products p ON p.id = i.product_id WHERE p.product_code = 'dexte-teen-colours-20261226' AND p.url_slug IN ('teen-period-panty-black','teen-period-panty-maroon','teen-period-panty-wine','teen-period-panty-grey') AND i.image LIKE 'dx-teen-%'", 4, $key);
             $this->require_count("SELECT COUNT(*) AS total FROM tbl_products p WHERE p.url_slug = 'teen-period-panty-navy-blue' AND p.status = '1' AND NOT EXISTS (SELECT 1 FROM tbl_product_images i WHERE i.product_id = p.id)", 0, $key);
-            $this->require_count("SELECT COUNT(*) AS total FROM tbl_products p JOIN tbl_categories c ON c.id = p.cat_id WHERE c.url_slug = 'bamboo' AND p.status = '1' AND p.delete_flag = '0'", 1, $key);
+            $this->require_count("SELECT COUNT(*) AS total FROM tbl_products p JOIN tbl_categories c ON c.id = p.cat_id WHERE c.url_slug = 'bamboo' AND p.id <> 39 AND p.status = '1' AND p.delete_flag = '0'", 0, $key);
         }
         if ($key === '20261226_teen_confirmation_v1') {
             $this->require_count("SELECT COUNT(*) AS total FROM tbl_products WHERE id = 35 AND price = 550.00 AND special_price = 0.00 AND discount = 0 AND qty = 100", 1, $key);
             $this->require_count("SELECT COUNT(*) AS total FROM tbl_product_variation WHERE product_id = 35 AND UPPER(size) IN ('XS','S','M','L','XL') AND qty = 20 AND price IS NULL", 5, $key);
-            $this->require_count("SELECT COUNT(*) AS total FROM tbl_products p JOIN tbl_categories c ON c.id = p.cat_id WHERE c.url_slug = 'bamboo' AND p.status = '1' AND p.delete_flag = '0'", 1, $key);
+            $this->require_count("SELECT COUNT(*) AS total FROM tbl_products p JOIN tbl_categories c ON c.id = p.cat_id WHERE c.url_slug = 'bamboo' AND p.id <> 39 AND p.status = '1' AND p.delete_flag = '0'", 0, $key);
         }
         if ($key === '20261226_supplied_photos_v1') {
             $this->require_count("SELECT COUNT(*) AS total FROM tbl_product_images WHERE product_id IN (31,35,37,38,39) AND image LIKE 'dx-wa-20261226-%'", 16, $key);

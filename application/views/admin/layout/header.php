@@ -19,6 +19,24 @@
     <!-- Navbar Right Menu -->
     <div class="navbar-custom-menu">
       <ul class="nav navbar-nav">
+        <?php $catalogue_update_warning = $this->session->userdata('ADMIN_ID') ? $this->site_refresh_model->get_update_warning() : NULL; ?>
+        <?php if ($catalogue_update_warning) { ?>
+        <li class="dropdown notifications-menu">
+          <a href="#" class="dropdown-toggle" data-toggle="dropdown" aria-label="Catalogue update pending" title="Catalogue update pending">
+            <i class="fa fa-exclamation-triangle text-yellow" aria-hidden="true"></i>
+            <span class="hidden-xs">Catalogue update pending</span>
+          </a>
+          <ul class="dropdown-menu">
+            <li class="header"><strong>Catalogue update pending</strong></li>
+            <li><div style="padding:12px;white-space:normal;overflow-wrap:anywhere;">
+              The latest catalogue changes could not be applied. Previously saved data is still being served; admin and payments remain available.
+              <p style="margin-top:8px;"><strong>Step:</strong> <code><?php echo html_escape($catalogue_update_warning['migration']); ?></code><br>
+              <strong>Last attempt:</strong> <?php echo html_escape($catalogue_update_warning['time']); ?></p>
+              Check the server error log for <code>DEXTE catalogue update failed</code>. Correct the underlying data and reload to retry.
+            </div></li>
+          </ul>
+        </li>
+        <?php } ?>
         <!-- Notifications: style can be found in dropdown.less --> 
         <!--   <li class="dropdown notifications-menu">
 					<a href="#" class="dropdown-toggle" data-toggle="dropdown">

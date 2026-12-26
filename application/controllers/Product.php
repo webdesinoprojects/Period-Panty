@@ -419,7 +419,8 @@ class Product extends CI_Controller{
 			'bamboo-cotton-period-panty-grey' => 'cotton-period-panty-dark-grey',
 			'bamboo-cotton-period-panty-cream' => 'teen-period-panty-cream',
 			// A short-lived name of mine for the shiny shorts, which are her Period Shorts.
-			'seamless-period-boyshorts-black' => 'dexte-period-shorts-black-2',
+			'seamless-period-boyshorts-black' => 'dexte-period-shorts-black',
+			'dexte-period-shorts-black-2' => 'dexte-period-shorts-black',
 			// Was the lace panty in Seamless for a week; it is her row 8 now.
 			'seamless-period-panty-black-lace' => 'dexte-compression-period-shorts-black',
 		);

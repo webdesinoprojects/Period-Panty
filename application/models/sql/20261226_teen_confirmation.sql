@@ -4,7 +4,7 @@
 -- Keep variation IDs for order history; no combo prices or stock are changed.
 UPDATE tbl_products
 SET price = 550.00, special_price = 0.00, discount = 0, qty = 100
-WHERE id = 35 AND status = '1' AND delete_flag = '0';
+WHERE id = 35 AND delete_flag = '0';
 
 UPDATE tbl_product_variation
 SET price = NULL, qty = CASE WHEN UPPER(size) IN ('XS','S','M','L','XL') THEN 20 ELSE 0 END
@@ -17,9 +17,9 @@ JOIN (SELECT 'XS' AS size UNION ALL SELECT 'S' UNION ALL SELECT 'M' UNION ALL SE
 LEFT JOIN tbl_product_variation existing ON existing.product_id = product.id AND UPPER(existing.size) = sizes.size
 WHERE product.id = 35 AND existing.id IS NULL;
 
--- Reversible: remove Cream from public sale, without deleting its images,
--- variations, product identity or order references. Do not invent a new Teen
--- identity for it until the client's Cream/Grey clarification is received.
+-- Bamboo is Black only, including if an extra Bamboo item was added in admin.
+-- Hide other items reversibly; Cream is restored as Teen by the next step.
+-- The batch commits together, preserving the old catalogue on any failure.
 UPDATE tbl_products
 SET status = '0', is_featured = 'no'
-WHERE id = 38 AND cat_id = (SELECT id FROM tbl_categories WHERE url_slug = 'bamboo' LIMIT 1);
+WHERE id <> 39 AND cat_id = (SELECT id FROM tbl_categories WHERE url_slug = 'bamboo' LIMIT 1);
