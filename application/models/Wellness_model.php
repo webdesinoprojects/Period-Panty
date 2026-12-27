@@ -4,23 +4,20 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 class Wellness_model extends CI_Model
 {
     const TOPICS = array(
-        'women' => array("Women's Wellness & Menopause Awareness", 'Make space for informed conversations about changing bodies, everyday comfort and menopause.'),
-        'periods' => array('Period Health & Hygiene', 'Understand menstrual wellbeing, period-care choices and practical hygiene habits.'),
-        'mind' => array('Mental Fitness & Lifestyle Wellness', 'Explore routines that support rest, movement and a more balanced everyday life.'),
-        'environment' => array('Environmental Awareness', 'Connect everyday choices with the health of the places we live, work and grow.'),
-        'food' => array('Natural Food & Food Quality', 'Start thoughtful conversations about food sources, quality and everyday food choices.'),
-        'soil' => array('Soil Health & Chemical-Free Farming', 'Explore soil care and farming approaches that reduce reliance on chemical inputs.'),
-        'pollution' => array('Air & Plastic Pollution Awareness', 'Understand the impact of pollution and explore practical ways to reduce waste.'),
-        'water' => array('Water Conservation', 'Discover everyday ways to value water and use it more thoughtfully.'),
-        'sustainable' => array('Sustainable Agriculture & Living', 'Bring responsible growing, mindful consumption and everyday sustainability into one conversation.'),
-        'connections' => array('Food, Environment & Human Health', 'See the connections between what we eat, our surroundings and our wellbeing.'),
+        'women' => array("Women's Health & Wellbeing", 'Menstrual health and hygiene, menopause awareness and wellbeing at every stage of life.'),
+        'mind' => array('Mental Wellbeing & Healthy Lifestyle', 'Everyday routines that support rest, movement and emotional balance.'),
+        'food' => array('Food Quality & Nutrition', 'Where our food comes from, how its quality affects us, and what makes a balanced daily plate.'),
+        'soil' => array('Soil Health & Sustainable Farming', 'How healthy soil supports healthy food, and farming approaches that reduce chemical inputs.'),
+        'pollution' => array('Air Quality, Plastic Pollution & Waste Management', 'How polluted air and plastic affect our health, with practical ways to reduce and manage waste.'),
+        'sustainable' => array('Sustainable Living & Environmental Awareness', 'Water conservation, mindful consumption and daily choices that protect the environment for future generations.'),
     );
+    const ENQUIRY_FOR = array('Corporate Organisation', 'Educational Institution', 'Community Group', "Women's Wellness Programme", 'Individual');
     const FORMATS = array('Online', 'In person', 'Please advise');
 
     public function validate($input)
     {
         $data = array(); $errors = array();
-        $limits = array('name' => 200, 'mobile' => 30, 'email' => 254, 'organisation' => 200,
+        $limits = array('enquiry_for' => 40, 'name' => 200, 'mobile' => 30, 'email' => 254, 'organisation' => 200,
             'topic' => 24, 'format' => 24, 'audience' => 200, 'attendees' => 5,
             'preferred_date' => 10, 'message' => 3000, 'consent' => 1);
         foreach ($limits as $field => $limit) {
@@ -31,6 +28,7 @@ class Wellness_model extends CI_Model
                 $data[$field] = ''; $errors[$field] = 'Please enter valid ' . str_replace('_', ' ', $field) . '.';
             } else { $data[$field] = trim($value); }
         }
+        if (!in_array($data['enquiry_for'], self::ENQUIRY_FOR, TRUE)) { $errors['enquiry_for'] = 'Choose who this enquiry is for.'; }
         if (strlen($data['name']) < 2 || !preg_match('/\p{L}/u', $data['name'])) { $errors['name'] = 'Please enter your name.'; }
         $phone = $this->user_model->normalise_phone($data['mobile']);
         if (!$phone) { $errors['mobile'] = 'Enter a valid 10-digit Indian phone number.'; }
@@ -52,7 +50,7 @@ class Wellness_model extends CI_Model
         $topic = isset(self::TOPICS[$data['topic']]) ? self::TOPICS[$data['topic']][0] : 'Help choosing a topic';
         $message = "WELLNESS SESSION ENQUIRY\nA request to discuss a session, not a confirmed booking.\n\n";
         $message .= 'Topic: ' . $topic . "\n";
-        foreach (array('organisation' => 'Organisation', 'format' => 'Preferred format', 'audience' => 'Audience / city',
+        foreach (array('enquiry_for' => 'Enquiry for', 'organisation' => 'Organisation', 'format' => 'Preferred format', 'audience' => 'Audience / city',
             'attendees' => 'Estimated attendees', 'preferred_date' => 'Preferred date', 'message' => 'Notes') as $key => $label) {
             $message .= $label . ': ' . ($data[$key] === '' ? 'Not specified' : $data[$key]) . "\n";
         }

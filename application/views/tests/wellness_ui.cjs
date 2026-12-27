@@ -6,7 +6,7 @@ const root = path.resolve(__dirname, '../../..');
 const source = fs.readFileSync(path.join(root,'assets/front/js/wellness.js'),'utf8');
 let changes=0, focused=0;
 const select={value:'',dispatchEvent(event){assert.equal(event.type,'change');changes++;}};
-const links=['women','periods','mind','environment','food','soil','pollution','water','sustainable','connections'].map(topic=>({
+const links=['women','mind','food','soil','pollution','sustainable'].map(topic=>({
   getAttribute(name){assert.equal(name,'data-wellness-topic');return topic;},
   addEventListener(name,fn){assert.equal(name,'click');this.click=fn;}
 }));
@@ -22,7 +22,7 @@ vm.runInNewContext(source, {document:{
   querySelector(){return {focus(){focused++;}};}
 },window:{matchMedia(){return {matches:true};}},Event:function(type){this.type=type;}});
 for(const link of links){link.click();assert.equal(select.value,link.getAttribute('data-wellness-topic'));}
-assert.equal(changes,10);assert.equal(focused,1);
+assert.equal(changes,6);assert.equal(focused,1);
 directions[0].click();directions[1].click();
 assert.equal(rail.moves[0].left,-280);assert.equal(rail.moves[1].left,280);
 assert(rail.moves.every(move=>move.behavior==='auto'),'Reduced-motion setting must be respected.');
@@ -55,12 +55,19 @@ assert(view.includes('Select format'),'Short placeholder should fit the format c
 const model=fs.readFileSync(path.join(root,'application/models/Wellness_model.php'),'utf8');
 const keys=[...model.split('const TOPICS')[1].split(');\n')[0].matchAll(/^\s*'([a-z]+)' => array\(/gm)].map(m=>m[1]).sort();
 const grouped=[...view.matchAll(/'topics' => array\(([^)]*)\)/g)].flatMap(m=>m[1].match(/[a-z]+/g)).sort();
-assert.equal(keys.length,10);assert.deepEqual(grouped,keys,'Topic groups must cover all ten topics exactly once.');
+assert.equal(keys.length,6);assert.deepEqual(grouped,keys,'Topic groups must cover all six topics exactly once.');
 assert(view.includes('data-wellness-topic="<?php echo $key; ?>"'));
 for(const number of ['01','02','03','04','05']){assert(view.includes("'number' => '"+number+"'"),'All five reels are on the page.');}
 for(const file of [...view.matchAll(/'([a-z0-9-]+\.(?:jpg|png))'/g)].map(m=>m[1]).filter(f=>f!=='dx-wellness-logo-v1.png')){
   assert(fs.existsSync(path.join(root,'assets/front/media/wellness',file)),'Missing image: '+file);
 }
+// Wording the client supplied.
+const plain=view.replace(/’/g,"'").replace(/&amp;/g,'&');
+for(const text of ["Better Health. <em>Brighter Tomorrows.</em>","Pooja Aneja is the Founder of DEXTE Wellness, working to create awareness around women's health, sustainable living, food quality and environmental wellbeing.",'Explore short, insightful videos on health, lifestyle, food systems and environmental awareness.','customised awareness and educational sessions for:','Corporate Organisations','Educational Institutions','Community Groups',"Women's Wellness Programmes",'A Healthier Future Starts With Awareness.','Corporate & Institutional Enquiry','name="enquiry_for"']){
+  assert(plain.includes(text),'Client wording missing: '+text);
+}
+const pillars=["'Women's Health'","'Food, Lifestyle & Sustainable Living'","'Environment & Future Generations'"].map(title=>plain.indexOf(title));
+assert(pillars[0]>0&&pillars[0]<pillars[1]&&pillars[1]<pillars[2],"Women's health leads the three pillars.");
 const css=fs.readFileSync(path.join(root,'assets/front/css/wellness.css'),'utf8');
 for(const font of [...css.matchAll(/url\("\.\.\/([^"]+)"\)/g)].map(m=>m[1])){assert(fs.existsSync(path.join(root,'assets/front',font)),'Missing font: '+font);}
 assert(css.includes('@media(max-width:767px)')&&css.includes('@media(prefers-reduced-motion:reduce)'));
@@ -70,4 +77,4 @@ for(const number of ['01','02','03','04','05']){
 }
 const routes=fs.readFileSync(path.join(root,'application/config/routes.php'),'utf8');
 assert(routes.indexOf("$route['wellness.html']")<routes.indexOf("$route['(:any).(html)']"));
-console.log('PASS: all 10 topics; five local reels; single-player audio; reel navigation/reduced motion; phone validation; feedback focus; pixel isolation; source footage; routes and responsive rules (DOM fixtures).');
+console.log('PASS: all 6 topics; five local reels; single-player audio; reel navigation/reduced motion; phone validation; feedback focus; pixel isolation; source footage; routes and responsive rules (DOM fixtures).');

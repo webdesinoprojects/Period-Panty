@@ -7,7 +7,7 @@ Scope confirmed by the owner: Wellness landing page only. The owner authorised r
 - Same palette (forest, cream, gold, peach, sage). Typefaces now match the home page: Cormorant Garamond, Urbanist and one handwritten Caveat caption. All are SIL Open Font License and served from `assets/front/vendors/fonts/wellness/`.
 - Photographs are stills from the supplied reels: `pooja-garden-path`, `pooja-under-tree`, `pooja-in-conversation`, `hands-in-soil`, `hand-on-tree`, `walking-the-path`. No stock or generated images. The nav uses a 264px copy of the supplied logo; the original is unchanged.
 - Reel 03 is the introduction, beside the quote shown on its closing card. Reels 01, 04, 05 and 02 follow. Titles and descriptions come from each reel's own on-screen subtitles. New posters for 01, 03, 04 and 05.
-- All ten topics are visible in three groups; "Choose topic" fills the enquiry form.
+- (Superseded by the client refinements below) All ten topics are visible in three groups; "Choose topic" fills the enquiry form.
 - Kept: both CTAs, the full required CTA sentence, the period-care film link, settings-based contacts, native controls, `playsinline`, `preload=none`, one reel at a time, silent label on reel 02, phone feedback, token/CSRF, consent, honeypot, validation wording and pixel 1248900762855451.
 - No controller, model, route, shop, catalogue, checkout, admin or database change.
 
@@ -58,3 +58,12 @@ Not tested: a fresh enquiry through a database, real email, iPhone/Safari, or pr
 - Reviewed the earlier Chrome screenshots and logs for desktop and mobile. The current environment could not launch a fresh browser or access Docker, so those runtime results remain the earlier reviewer's evidence. Local HTTP preview on port 8086 responded successfully.
 - Added the font copyright and SIL OFL notices alongside the four WOFF2 files.
 - This release changes no controller, model, route, migration, Compose configuration or environment file. No live enquiry or production payment was made during this review.
+
+## Client content refinements
+
+- Exact client wording added: headline, founder introduction, video line, session audiences and the closing statement "A Healthier Future Starts With Awareness."
+- Ten topics became the client's six, in `Wellness_model::TOPICS`, so the page and form options stay in step. They sit under three pillars with Women's Health first. Period health, menopause and water conservation are now covered in the topic descriptions.
+- New required form field "This enquiry is for" (`enquiry_for`): Corporate Organisation, Educational Institution, Community Group, Women's Wellness Programme or Individual. Checked on the server and saved in the enquiry message, so there is no database change.
+- "Corporate & Institutional Enquiry" button in the contact section.
+- Existing saved enquiries are unaffected. The design, colours, photos, videos and pixel are unchanged.
+- Checks: PHP lint, `wellness_regression.php` (92 checks), `wellness_ui.cjs`, and Chrome at 360, 390, 768, 1440 and 1920px.

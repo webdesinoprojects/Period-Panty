@@ -17,20 +17,21 @@ $checks = 0;
 function verify($condition, $message) { global $checks; $checks++; if (!$condition) { throw new RuntimeException($message); } }
 $model = new Wellness_model();
 $model->user_model = (new ReflectionClass('User_model'))->newInstanceWithoutConstructor();
-$valid = array('name' => 'Test Person', 'mobile' => '+91 9876543210', 'topic' => 'women', 'format' => 'Online', 'consent' => '1');
+$valid = array('enquiry_for' => 'Corporate Organisation', 'name' => 'Test Person', 'mobile' => '+91 9876543210', 'topic' => 'women', 'format' => 'Online', 'consent' => '1');
 $result = $model->validate($valid);
 verify(!$result['errors'], 'Required fields without optional fields must work.');
 verify($result['data']['mobile'] === '9876543210', 'Phone must be normalised.');
-foreach (array('name' => array('', '123', array('Test'), "Name\nHeader", str_repeat('a',201)),
+foreach (array('enquiry_for' => array('', 'Reseller', array('Individual'), "Individual\nx"), 'name' => array('', '123', array('Test'), "Name\nHeader", str_repeat('a',201)),
     'mobile' => array('', array('9876543210'), '1111111111', '+44 9876543210'),
     'email' => array('bad', array('x'), "test@example.com\r\nBcc: x@example.com"),
-    'topic' => array('', 'retired-topic', array('women')), 'format' => array('', 'Guaranteed session', array('Online')),
+    'topic' => array('', 'periods', 'retired-topic', array('women')), 'format' => array('', 'Guaranteed session', array('Online')),
     'attendees' => array('0','-1','1.5','1e3','10001',array('10')), 'preferred_date' => array('2000-01-01','2099-02-31',array('2099-01-01')),
     'message' => array(str_repeat('a',3001), "bad\0input", "\xFF", array('x')), 'organisation' => array("abc\ninjected", array('x')),
     'consent' => array('', '0', 'on', array('1'))) as $field => $bad_values) {
     foreach ($bad_values as $bad) { $input=$valid; $input[$field]=$bad; verify(isset($model->validate($input)['errors'][$field]), 'Invalid accepted: '.$field); }
 }
 foreach (array_keys(Wellness_model::TOPICS) as $topic) { $input=$valid; $input['topic']=$topic; verify(!$model->validate($input)['errors'], 'Topic rejected: '.$topic); }
+foreach (Wellness_model::ENQUIRY_FOR as $kind) { $input=$valid; $input['enquiry_for']=$kind; $checked=$model->validate($input); verify(!$checked['errors'], 'Enquiry type rejected: '.$kind); verify(strpos($model->enquiry($checked['data'])['message'], 'Enquiry for: '.$kind."\n")!==FALSE, 'Enquiry type must reach the saved message.'); }
 $input=$valid; $input['topic']='advise'; $input['preferred_date']=date('Y-m-d'); $input['message']="First line\nSecond line";
 verify(!$model->validate($input)['errors'], 'Today, multiple-topic help and multiline notes must work.');
 $enquiry=$model->enquiry($result['data']);

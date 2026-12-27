@@ -40,8 +40,8 @@ h2{font-size:clamp(40px,4.6vw,66px);line-height:1.02}
 .w-nav nav a{padding-block:10px;font-weight:500;text-decoration:none}
 .w-nav nav a:hover{text-decoration:underline;text-underline-offset:6px}
 .w-hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,47%);min-height:min(860px,100vh)}
-.w-hero-copy{align-self:end;width:100%;max-width:calc(720px + var(--w-gutter));margin-left:max(0px,calc((100vw - 1440px)/2));padding:180px 48px clamp(56px,7vw,100px) var(--w-gutter)}
-.w-hero h1{font-size:clamp(54px,6.7vw,104px);line-height:.92;letter-spacing:-.03em}
+.w-hero-copy{align-self:end;width:100%;max-width:calc(720px + var(--w-gutter));margin-left:max(0px,calc((100vw - 1440px)/2));padding:180px 24px clamp(56px,7vw,100px) var(--w-gutter)}
+.w-hero h1{font-size:clamp(54px,6.4vw,98px);line-height:.92;letter-spacing:-.03em}
 .w-hero h1 em{display:block;font-weight:400}
 .w-hero-copy>p{max-width:29em;margin-top:30px;font-size:20px;line-height:1.55}
 .w-actions{display:flex;flex-wrap:wrap;gap:14px;margin-top:34px}
@@ -84,9 +84,9 @@ h2{font-size:clamp(40px,4.6vw,66px);line-height:1.02}
 .w-topic-group:last-child{padding-bottom:0}
 .w-topic-group h3{font-size:36px;line-height:1.05}
 .w-topic-side img{width:100%;margin-top:24px;object-fit:cover;border-radius:3px}
-.w-topic-group:nth-of-type(1) img{aspect-ratio:1/1;object-position:50% 25%}
+.w-topic-group:nth-of-type(1) img{aspect-ratio:6/5;object-position:50% 25%}
 .w-topic-group:nth-of-type(2) img{aspect-ratio:6/5}
-.w-topic-group:nth-of-type(3) img{aspect-ratio:4/5;object-position:50% 100%}
+.w-topic-group:nth-of-type(3) img{aspect-ratio:6/5;object-position:50% 88%}
 .w-topic-list{margin:0;padding:0;list-style:none}
 .w-topic{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 32px;align-items:baseline;padding-block:23px;border-bottom:1px solid var(--w-line)}
 .w-topic:first-child{padding-top:3px}
@@ -99,11 +99,13 @@ h2{font-size:clamp(40px,4.6vw,66px);line-height:1.02}
 .w-session{background:var(--w-sage)}
 .w-session-grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(44px,7vw,110px);align-items:start;padding-block:var(--w-space)}
 .w-session-copy>p{max-width:28em;margin-top:22px}
-.w-details{margin-top:38px;border-top:1px solid #b4bfaa}
+.w-audiences{margin:26px 0 0;padding:0;list-style:none;font:600 clamp(26px,2.2vw,31px)/1.2 var(--w-serif)}
+.w-audiences li{padding-block:6px}
+.w-details{margin-top:32px;border-top:1px solid #b4bfaa}
 .w-details div{display:grid;grid-template-columns:6.5em minmax(0,1fr);gap:18px;padding-block:17px;border-bottom:1px solid #b4bfaa}
 .w-details dt{font:600 23px/1.2 var(--w-serif)}
 .w-session-copy .w-note{font-size:16px;color:#4c594f}
-.w-session-copy img{width:100%;aspect-ratio:1/1;margin-top:40px;border-radius:3px;object-fit:cover;object-position:50% 45%}
+.w-session-copy img{width:100%;aspect-ratio:8/7;margin-top:36px;border-radius:3px;object-fit:cover;object-position:50% 45%}
 .w-form{padding:clamp(28px,4vw,56px);border-radius:4px;background:var(--w-paper)}
 .w-form>h2{font-size:clamp(36px,3.4vw,48px)}
 .w-form>h2+p{margin-top:10px;color:var(--w-muted)}
@@ -132,8 +134,12 @@ h2{font-size:clamp(40px,4.6vw,66px);line-height:1.02}
 
 /* Contact */
 .w-contact{display:grid;grid-template-columns:minmax(0,42%) minmax(0,1fr);background:var(--w-forest-deep);color:var(--w-cream)}
-.w-contact>img{width:100%;height:100%;min-height:560px;max-height:760px;object-fit:cover;object-position:50% 62%}
+.w-contact>img{width:100%;height:0;min-height:100%;object-fit:cover;object-position:50% 62%}
 .w-contact-copy{align-self:center;padding:var(--w-space) var(--w-gutter) var(--w-space) clamp(40px,7vw,110px)}
+.w-contact h3{margin-top:40px;font-size:30px}
+.w-contact-copy p{max-width:29em;margin-top:10px}
+.w-contact .w-button{margin-top:24px;border-color:var(--w-cream);background:var(--w-cream);color:var(--w-ink)}
+.w-contact .w-button:hover{background:var(--w-gold);border-color:var(--w-gold)}
 .w-contact address{margin-top:34px;font-style:normal}
 .w-contact address a{display:block;width:fit-content;max-width:100%;padding-block:7px;font-size:20px;overflow-wrap:anywhere;text-decoration-color:rgba(216,188,124,.6);text-decoration-thickness:1px;text-underline-offset:6px}
 .w-contact address a[href^="tel"]{margin-bottom:10px;color:var(--w-gold);font:500 clamp(38px,4.2vw,60px)/1.1 var(--w-serif);font-variant-numeric:lining-nums;text-decoration:none}
