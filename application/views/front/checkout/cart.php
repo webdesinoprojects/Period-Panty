@@ -12,14 +12,14 @@
 <link rel="canonical" href="<?php  echo $RESULT[0]->canonical; ?>">
 <?php $this->load->view('front/layout/head'); ?>
 
-<script>
-  fbq('track', 'AddToCart');
-</script>
 
 
 </head>
 <body>
 <?php $this->load->view('front/layout/header'); ?>
+<?php if ($this->cart->contents()) { // After the header, which defines fbq. ?>
+<script>fbq('track', 'AddToCart');</script>
+<?php } ?>
 <main id="content">
     <section class="py-2 bg-gray-2">
         <div class="container">
