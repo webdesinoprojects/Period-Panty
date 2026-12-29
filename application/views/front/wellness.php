@@ -56,7 +56,7 @@ $topic_groups = array(
         </div>
         <figure class="w-hero-photo">
             <img src="<?php echo $media('pooja-garden-path.jpg'); ?>" alt="Pooja Aneja in a mustard kurta, standing among green plants beside a shaded path" width="720" height="905" fetchpriority="high">
-            <figcaption>Pooja Aneja</figcaption>
+            <figcaption>Pooja Aneja,<br>founder of Dexte Wellness</figcaption>
         </figure>
     </section>
 
